@@ -136,6 +136,7 @@ is what happened; the *lesson* you drew from it is what transfers.
 
 ## The dashboard — read it before asking what to work on
 
+<!-- BEGIN status-file:dashboard -->
 [`vault/dashboard-index.md`](vault/dashboard-index.md) is the brain's status page: one
 row per **active** effort, each naming its next action and what it is blocked on.
 **Read it whenever the question is "what is live", "what should I do next", or "where
@@ -151,6 +152,8 @@ the file itself explains why.
 **Keep it current in the same commit as the work.** When a commit changes a project, update
 that project's row — its next action and *Last touched* — alongside it. A project under
 `vault/projects/` with open `- [ ]` items needs a row; an archived one must lose its row.
+<!-- END status-file:dashboard -->
+
 Nothing else in the brain can notice the dashboard drifting, so two checks do:
 `scripts/dashboard_audit.py` runs from the post-commit hook and names a row that the
 commit left behind, and `doctor.py` reports every stale, missing or finished row. Both only
@@ -158,13 +161,22 @@ report — what the next action *is* stays your call.
 
 ## The inbox — read it at the start of every session
 
+<!-- BEGIN status-file:inbox -->
 [`vault/inbox.md`](vault/inbox.md) holds messages the owner left for the next session. **Read
 it before anything else.** For each line under *Messages*: do it if it is small, otherwise turn
 it into something that lasts (a note, a checkbox in the project note that owns it, a dashboard
 row). Then **delete the line in the same commit**. It is a queue, not a log; git keeps the
 history. If a message cannot be handled yet, leave it and append a short reason, so the next
 session does not retry it blind. Like the dashboard it sits at the vault root, so it is never
-embedded and you reach it by path. `doctor.py` reports how many messages are waiting.
+embedded and you reach it by path.
+<!-- END status-file:inbox -->
+
+`doctor.py` reports how many messages are waiting.
+
+The two marked blocks in this section and the one above are **deliberately duplicated** into
+the MCP server's `second_brain_overview`, for the same reason as the note gate: an assistant in
+Claude Desktop can never see this file. A devkit CI gate fails the build if the copies differ.
+Edit the blocks **here**; they are canonical.
 
 ## Querying knowledge
 

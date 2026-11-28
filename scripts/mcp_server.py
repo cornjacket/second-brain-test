@@ -234,6 +234,9 @@ def get_note(source_file: str, with_hash: bool = False) -> str:
 
     **Read and hash in ONE call.** There is no separate hash tool on purpose: two calls race,
     and you would get a token for content you never saw.
+
+    It also reads the two root status files, `vault/inbox.md` and `vault/dashboard-index.md`,
+    which search never returns — see `second_brain_overview`.
     """
     p = Path(source_file)
     if not p.is_absolute():
@@ -1064,7 +1067,116 @@ def list_vault(para_root: str = "", match: str = "") -> list[dict]:
 # the overview tool exists at all. Keep entries short, in the caller's vocabulary (tool and
 # parameter names), and prune anything older than a few releases: this is a corrective for
 # stale memory, not a changelog.
+# --- Status files: the inbox and the dashboard (task #71) ------------------------------------
+# Two files at the vault root, outside every PARA root, so search never returns them. An agent in
+# the repo learns them from CLAUDE.md; an MCP client never sees CLAUDE.md, so the overview has to
+# name them or a Desktop client never reads the inbox and answers "what next?" from search.
+#
+# The rule text below is DELIBERATELY DUPLICATED from CLAUDE.md, for the reason the note gate is:
+# the two readers are disjoint. CLAUDE.md is canonical. A devkit CI gate fails the build if a copy
+# here differs from the block between CLAUDE.md's `status-file` markers, and its `--sync` rewrites
+# these from CLAUDE.md. Only the MCP-specific lines in _status_files_section() live here alone.
+STATUS_FILES = {"inbox": VAULT / "inbox.md", "dashboard": VAULT / "dashboard-index.md"}
+
+# [status-file:inbox: BEGIN]
+_INBOX_RULE = """\
+[`vault/inbox.md`](vault/inbox.md) holds messages the owner left for the next session. **Read
+it before anything else.** For each line under *Messages*: do it if it is small, otherwise turn
+it into something that lasts (a note, a checkbox in the project note that owns it, a dashboard
+row). Then **delete the line in the same commit**. It is a queue, not a log; git keeps the
+history. If a message cannot be handled yet, leave it and append a short reason, so the next
+session does not retry it blind. Like the dashboard it sits at the vault root, so it is never
+embedded and you reach it by path.
+"""
+# [status-file:inbox: END]
+
+# [status-file:dashboard: BEGIN]
+_DASHBOARD_RULE = """\
+[`vault/dashboard-index.md`](vault/dashboard-index.md) is the brain's status page: one
+row per **active** effort, each naming its next action and what it is blocked on.
+**Read it whenever the question is "what is live", "what should I do next", or "where
+did we leave off"** — search cannot answer those. Similarity is not state: an
+embedding will never know that an item is unchecked or that a reply is three weeks
+late.
+
+It deliberately sits at the **vault root, outside every PARA root**, so it is never
+embedded and never appears in search results. You will not stumble across it — come
+here by path. **Point at the note that owns a task rather than copying its checklist**;
+the file itself explains why.
+
+**Keep it current in the same commit as the work.** When a commit changes a project, update
+that project's row — its next action and *Last touched* — alongside it. A project under
+`vault/projects/` with open `- [ ]` items needs a row; an archived one must lose its row.
+"""
+# [status-file:dashboard: END]
+
+
+def _indent(text: str, pad: str = "      ") -> list[str]:
+    return [pad + line if line else "" for line in text.rstrip("\n").splitlines()]
+
+
+def _status_files_section() -> list[str]:
+    """The overview's *Status files* section. Each file gets its own instruction, and a file this
+    brain does not have is reported absent rather than pointed at. Reads nothing but existence."""
+    inbox, dash = STATUS_FILES["inbox"].is_file(), STATUS_FILES["dashboard"].is_file()
+    lines = ["", "## Status files — read these by path; search never returns them",
+             "  Both sit at the vault root, outside every PARA root, so they are never embedded.",
+             "  get_note reads them; replace_note edits them. Neither is a note: do not search "
+             "for them.", ""]
+    lines.append("  INBOX — vault/inbox.md. Read it at the START of every session, before "
+                 "anything else.")
+    if inbox:
+        lines += [
+            '    1. Call get_note("vault/inbox.md", with_hash=True).',
+            "    2. For each line under Messages: do it if it is small. Otherwise turn it into "
+            "something that lasts —",
+            "       a note (add_note), a checkbox in the project note that owns it "
+            "(replace_note), or a dashboard row.",
+            "    3. Then delete the handled line with replace_note, passing that hash as "
+            "expected_hash. Each MCP",
+            "       write is its own commit, so delete the line right after the write that "
+            "handled it.",
+            "    4. If a message cannot be handled yet, leave it and append a short reason.",
+        ]
+    else:
+        lines += [
+            "    ABSENT: this brain has no vault/inbox.md, so there are no messages to read. Do "
+            "not call get_note",
+            "    for it. It cannot be created over MCP (replace_note edits only an existing "
+            "file); if the owner",
+            "    mentions a message they left, tell them the inbox file is missing.",
+        ]
+    lines += ["    The rule, as this brain's CLAUDE.md states it:", *_indent(_INBOX_RULE), ""]
+    lines.append('  DASHBOARD — vault/dashboard-index.md. Read it for "what is live", "what should '
+                 'I do next" and "where did we leave off".')
+    if dash:
+        lines += [
+            '    1. Call get_note("vault/dashboard-index.md"). Search cannot answer these '
+            "questions: it ranks by",
+            "       similarity and never knows that an item is unchecked or a reply is late.",
+            "    2. When a write changes a project, update that project's row — its next action "
+            "and Last touched —",
+            "       with replace_note (get_note(..., with_hash=True) first).",
+            "    3. A row points at the note that owns a task. It does not copy that note's "
+            "checklist.",
+        ]
+    else:
+        lines += [
+            "    ABSENT: this brain has no vault/dashboard-index.md. Do not call get_note for it, "
+            "and do not answer",
+            "    a status question from search as if it were the dashboard: say there is no "
+            "dashboard, and that",
+            "    search results are similar notes, not current status.",
+        ]
+    lines += ["    The rule, as this brain's CLAUDE.md states it:", *_indent(_DASHBOARD_RULE)]
+    return lines
+
+
 INTERFACE_CHANGES = [
+    ("2026-11-25", "The overview now names two STATUS FILES search never returns: vault/inbox.md "
+                   "(owner messages — read it at the start of every session, delete each "
+                   "handled line with replace_note) and vault/dashboard-index.md (read it for "
+                   "\"what next?\" instead of searching). See Status files below."),
     ("2026-10-27", "replace_note is NEW — a client can now CHANGE an existing note, not "
                    "only create one. Call get_note(path, with_hash=True) and pass the "
                    "hash back as expected_hash; the edit is refused if the file moved "
@@ -1102,6 +1214,10 @@ async def second_brain_overview() -> str:
     or in the wrong shape, and nothing reports a problem. The dated list at the top is the part
     that can actually contradict a stale memory, which is why it comes first.
 
+    **Call it at the start of a session, too.** It names the two status files search never
+    returns: the inbox, holding messages the owner left for you, and the dashboard, which
+    answers "what should I work on?".
+
     Read-only: it writes nothing and commits nothing.
     """
     lines = ["# This brain's interface, as it is right now.",
@@ -1111,6 +1227,8 @@ async def second_brain_overview() -> str:
              "## Recent changes (newest first) — check these against what you assumed"]
     for date, change in INTERFACE_CHANGES:
         lines.append(f"  {date}  {change}")
+
+    lines += _status_files_section()
 
     lines += ["", "## Tools available right now"]
     for tool in sorted(await mcp.list_tools(), key=lambda x: x.name):
