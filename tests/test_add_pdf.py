@@ -94,24 +94,6 @@ class SelectionTest(unittest.TestCase):
             self.assertEqual(folders[0], Path("/brain/vault/pdf-inbox"))
             self.assertEqual(folders[1], Path("/tmp/elsewhere"))
 
-    def test_ensure_brain_inboxes_creates_only_in_brain_folders(self):
-        # Task #74: git cannot carry an empty vault/pdf-inbox, so a clone lacks it. The brain's
-        # own relative entries are created; an absolute entry or one escaping the brain is not.
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td) / "brain"
-            root.mkdir()
-            outside = Path(td) / "elsewhere"
-            with mock.patch.object(pdf_config, "inbox_dirs",
-                                   return_value=["vault/pdf-inbox", str(outside), "../escaped"]), \
-                    mock.patch.object(add_pdf, "REPO_ROOT", root):
-                created = add_pdf.ensure_brain_inboxes()
-                self.assertEqual(created, [(root / "vault/pdf-inbox").resolve()])
-                self.assertTrue((root / "vault/pdf-inbox").is_dir())
-                self.assertFalse(outside.exists())
-                self.assertFalse((Path(td) / "escaped").exists())
-                # Idempotent: a second run creates nothing and does not raise.
-                self.assertEqual(add_pdf.ensure_brain_inboxes(), [])
-
 
 @unittest.skipUnless(HAVE_PYPDF, "pypdf not installed (optional dep, requirements-pdf.txt)")
 class IngestTest(unittest.TestCase):

@@ -145,10 +145,6 @@ def check_pdf_sources(rep: Report) -> None:
         import add_pdf as _ap
     except Exception:  # pragma: no cover - PDF support is optional
         return
-    # Git cannot carry the brain's own inbox (an empty folder; its PDFs are ignored), so a clone
-    # or an upgraded brain lacks it. Create it here, the check every install path runs (#74).
-    for f in _ap.ensure_brain_inboxes():
-        rep.ok(f"PDF source folder created: {f}")
     for f in _ap.inbox_folders():
         if not f.is_dir():
             rep.info(f"PDF source folder absent (fine — nothing to ingest from): {f}")

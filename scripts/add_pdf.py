@@ -54,36 +54,6 @@ def inbox_folders() -> list[Path]:
     return out
 
 
-def ensure_brain_inboxes() -> list[Path]:
-    """Create each configured source folder that lives inside this brain; return those created.
-
-    Git cannot carry ``vault/pdf-inbox``: it never tracks an empty folder, and the PDFs in it
-    are git-ignored. So a new brain, an upgraded one, and a fresh clone all start without it,
-    and the owner had to ``mkdir`` it before ``add_pdf`` could work (task #74). Creating it at
-    runtime covers all three, and an encrypted brain too, whose vault never reaches git at all.
-
-    Only a **relative** entry that resolves inside the brain is created. An absolute or ``~``
-    entry (``~/Downloads``) belongs to the user, not the brain, so it is left alone. Idempotent,
-    and never raises: a folder that cannot be created is reported absent by the callers, as
-    before.
-    """
-    root = REPO_ROOT.resolve()
-    created = []
-    for entry in pdf_config.inbox_dirs():
-        p = Path(entry).expanduser()
-        if p.is_absolute():
-            continue
-        folder = (REPO_ROOT / p).resolve()
-        if folder == root or root not in folder.parents or folder.is_dir():
-            continue
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            continue
-        created.append(folder)
-    return created
-
-
 def _probe_readable(folder: Path) -> None:
     """Raise ``PermissionError`` if ``folder`` exists but cannot be enumerated.
 
@@ -224,7 +194,6 @@ def main(argv=None) -> int:
 
     if args.cmd == "list":
         if args.folder is None:
-            ensure_brain_inboxes()
             for i, f in enumerate(inbox_folders(), 1):
                 if not f.is_dir():
                     mark = "  (missing)"

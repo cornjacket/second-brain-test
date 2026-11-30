@@ -50,3 +50,16 @@ class PdfGitignoreTest(unittest.TestCase):
     def test_notes_are_still_committed(self):
         """The guard must not over-reach: Markdown notes are the thing we DO commit."""
         self.assertFalse(_ignored("vault/resources/some-note.md"))
+
+    def test_pdf_inbox_placeholder_is_committed_and_its_pdfs_are_not(self):
+        """Task #74: git never tracks an empty folder, so `vault/pdf-inbox/.gitkeep` is what
+        carries the PDF source folder into a clone. It must be committable, while a PDF dropped
+        beside it stays ignored."""
+        self.assertFalse(_ignored("vault/pdf-inbox/.gitkeep"),
+                         "the PDF inbox placeholder is git-ignored — a clone has no inbox")
+        self.assertTrue(_ignored("vault/pdf-inbox/paper.pdf"),
+                        "a PDF waiting in the inbox is not git-ignored")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -87,17 +87,6 @@ class SecurityTest(unittest.TestCase):
                 files = M.list_inbox_pdfs(str(inbox))
                 self.assertEqual([f["filename"] for f in files], ["a.pdf"])
 
-    def test_list_inbox_pdfs_creates_the_brains_missing_inbox(self):
-        """Task #74: on a clone the brain's own inbox is absent; listing must create it, so the
-        client never reports "exists": false for the brain's own folder."""
-        with tempfile.TemporaryDirectory() as td:
-            tmp = Path(td)
-            inbox = tmp / "vault" / "pdf-inbox"
-            with mock.patch.object(_add_pdf, "REPO_ROOT", tmp), \
-                    mock.patch.object(pdf_config, "inbox_dirs", return_value=["vault/pdf-inbox"]):
-                self.assertEqual(M.list_inbox_pdfs(),
-                                 [{"folder": str(inbox), "exists": True, "readable": True}])
-
     @unittest.skipIf(os.geteuid() == 0, "root bypasses directory permissions")
     def test_list_inbox_pdfs_reports_denied_rather_than_empty(self):
         """An unreadable source folder must be visibly denied, never silently empty (task #38)."""
