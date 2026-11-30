@@ -1479,6 +1479,7 @@ def list_inbox_pdfs(folder: str = "") -> list[dict]:
     protected set (the brain's own ``vault/pdf-inbox``).
     """
     if not folder:
+        _add_pdf.ensure_brain_inboxes()  # git cannot carry the brain's own inbox (#74)
         return [{"folder": str(f), "exists": f.is_dir(),
                  "readable": _add_pdf.folder_readable(f)} for f in _add_pdf.inbox_folders()]
     try:
@@ -1654,6 +1655,7 @@ async def add_pdf_guided(ctx: Context) -> str:
     """
     # Only offer folders we can actually read — a denied folder would otherwise be picked and
     # then present as "No PDFs in <folder>", sending the user to look for a file that is there.
+    _add_pdf.ensure_brain_inboxes()  # git cannot carry the brain's own inbox (#74)
     present = [f for f in _add_pdf.inbox_folders() if f.is_dir()]
     folders = [str(f) for f in present if _add_pdf.folder_readable(f)]
     denied = [str(f) for f in present if not _add_pdf.folder_readable(f)]
@@ -1698,6 +1700,9 @@ def main() -> int:
     if not DB_PATH.exists():
         with contextlib.redirect_stdout(sys.stderr):
             hydrate_cache.main()
+    # Git cannot carry the brain's own PDF inbox (an empty folder; its PDFs are ignored), so a
+    # clone or an upgraded brain lacks it. Create it before a client asks for it (task #74).
+    _add_pdf.ensure_brain_inboxes()
     mcp.run()  # stdio transport by default
     return 0
 

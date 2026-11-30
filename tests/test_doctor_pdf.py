@@ -99,5 +99,28 @@ class DoctorPdfTest(unittest.TestCase):
             self.assertEqual(st["pdf"]["unverifiable"], set())
 
 
+class DoctorCreatesInboxTest(unittest.TestCase):
+    def test_doctor_creates_the_brains_missing_pdf_inbox(self):
+        """Task #74: a clone or an upgraded brain lacks vault/pdf-inbox (git cannot carry an
+        empty folder). doctor, the check every install path runs, must create it."""
+        import contextlib, io
+        from unittest import mock
+        import add_pdf
+        import pdf_config
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            (tmp / "vault").mkdir()
+            with mock.patch.object(add_pdf, "REPO_ROOT", tmp), \
+                    mock.patch.object(pdf_config, "inbox_dirs", return_value=["vault/pdf-inbox"]):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rep = doctor.Report()
+                    doctor.check_pdf_sources(rep)
+            self.assertTrue((tmp / "vault" / "pdf-inbox").is_dir())
+            self.assertIn("PDF source folder created", out.getvalue())
+            self.assertIn("PDF source folder readable", out.getvalue())
+            self.assertEqual(rep.problems, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

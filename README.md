@@ -351,6 +351,11 @@ It is named for what it holds: a bare `inbox` reads as a general triage folder, 
 repos use that word for messages or raw ideas, but nothing here ever looks in it for anything
 except PDFs.
 
+You never create this folder yourself. Git cannot carry it (it is empty, and the PDFs in it are
+git-ignored), so a fresh clone lacks it. `doctor.py`, `add_pdf.py list` and the MCP server each
+create it when it is missing. They create only a relative folder inside the brain, never a folder
+such as `~/Downloads`.
+
 > **Why not `~/Downloads`?** It looks like the obvious place, and it used to be a default
 > here. macOS keeps `~/Downloads`, `~/Desktop` and `~/Documents` behind per-app consent, and
 > the consent dialog can only be shown to a GUI app. These scripts run as a plain process,
