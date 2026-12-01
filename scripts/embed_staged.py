@@ -140,7 +140,17 @@ def prune_orphan_sidecars() -> list[str]:
     ``doctor`` already does on every scan.
 
     An orphan under a PARA root is always garbage: the sidecar is derived, so there is no
-    case where keeping one without its note is correct.
+    case where keeping one without its source is correct.
+
+    **Two kinds of sidecar share this name pattern, with two different sources.** A note's
+    sidecar ``.<stem>.embed.json`` belongs to ``<stem>.md``. A chunked source's sidecar (a
+    PDF, task #7) is named for the *full* filename, ``.<name>.pdf.embed.json``, and belongs
+    to ``<name>.pdf`` — there is no ``<name>.pdf.md``. Mapping every sidecar to a note made
+    every PDF sidecar look orphaned, so every commit deleted them all (task #75). The search
+    rows survived, which hid it until a ``hydrate_cache`` rebuilt the cache without any PDF.
+    The kind is read from the payload (a ``chunks`` list), the same test ``doctor`` and
+    ``hydrate_cache`` use, and only for a sidecar whose note is missing, so the common case
+    stays a stat walk.
     """
     removed: list[str] = []
     for root in PARA_ROOTS:
@@ -148,11 +158,23 @@ def prune_orphan_sidecars() -> list[str]:
         if not base.is_dir():
             continue
         for side in base.rglob(".*.embed.json"):
-            note = side.parent / f"{side.name[1:-len('.embed.json')]}.md"
-            if not note.exists():
-                side.unlink()
-                removed.append(side.relative_to(REPO_ROOT).as_posix())
+            name = side.name[1:-len(".embed.json")]
+            if (side.parent / f"{name}.md").exists():
+                continue
+            if _is_chunked(side) and (side.parent / name).exists():
+                continue  # a PDF sidecar whose PDF is still here
+            side.unlink()
+            removed.append(side.relative_to(REPO_ROOT).as_posix())
     return sorted(removed)
+
+
+def _is_chunked(side: Path) -> bool:
+    """Is this a chunked-source (PDF) sidecar? An unreadable file counts as a note sidecar,
+    as in ``doctor``: it cannot be loaded either way, and ``doctor`` reports it."""
+    try:
+        return "chunks" in json.loads(side.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
 
 
 def main() -> int:
@@ -177,7 +199,7 @@ def main() -> int:
     # Last, so a note that moved has already been re-embedded at its new path and only the
     # genuinely abandoned vector is left to collect.
     for orphan in prune_orphan_sidecars():
-        print(f"  prune: {orphan} (its note is gone)")
+        print(f"  prune: {orphan} (its source is gone)")
     return 0
 
 
